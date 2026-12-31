@@ -2221,10 +2221,9 @@ def create_so2_map_export_png(
                 continue
             x, y = point_xy(latitude, longitude)
             radius = max(3, round(output_width / 220))
-            draw.ellipse(
-                (x - radius, y - radius, x + radius, y + radius),
+            draw.polygon(
+                [(x, y - radius), (x - radius, y + radius), (x + radius, y + radius)],
                 fill=(176, 32, 32, 255), outline=(255, 255, 255, 255),
-                width=1,
             )
 
     if maximum is not None and not japan_overview:
@@ -2478,17 +2477,33 @@ def build_map(
     if show_active_volcanoes:
         volcano_group = folium.FeatureGroup(name="日本の活火山（111）", show=True)
         for name, latitude, longitude in ACTIVE_VOLCANOES:
-            # Leafletのベクター描画。外部マーカー画像・DivIconを使用しない。
+            # 透明なLeafletベクター点をクリック領域とし、常設ツールチップに
+            # CSSの三角形と火山名を描画する。画像・DivIcon・記号フォントは不要。
+            label_html = (
+                '<span style="display:inline-block;width:0;height:0;'
+                'border-left:6px solid transparent;border-right:6px solid transparent;'
+                'border-bottom:11px solid #b02020;vertical-align:middle;'
+                'margin-right:4px;filter:drop-shadow(0 0 1px white);"></span>'
+                '<span style="font-size:11px;font-weight:600;color:#202020;'
+                'white-space:nowrap;text-shadow:0 0 2px white,0 0 3px white;">'
+                f'{escape(name)}</span>'
+            )
             folium.CircleMarker(
                 location=[latitude, longitude],
-                radius=5,
-                color="#ffffff",
-                weight=1.5,
-                opacity=1.0,
+                radius=7,
+                stroke=False,
                 fill=True,
                 fill_color="#b02020",
-                fill_opacity=1.0,
-                tooltip=folium.Tooltip(escape(name)),
+                fill_opacity=0.0,
+                tooltip=folium.Tooltip(
+                    label_html,
+                    permanent=True,
+                    direction="right",
+                    offset=(-6, 0),
+                    sticky=False,
+                    opacity=1.0,
+                    class_name="active-volcano-label",
+                ),
                 popup=folium.Popup(
                     f"<b>{escape(name)}</b><br>代表緯度：{latitude:.6f}°<br>"
                     f"代表経度：{longitude:.6f}°<br>代表地点（火口中心とは限りません）",
@@ -2496,6 +2511,16 @@ def build_map(
                 ),
             ).add_to(volcano_group)
         volcano_group.add_to(m)
+        # Streamlit-Foliumの地図HTMLに同梱。未適用時も通常の白いラベルで表示される。
+        m.get_root().html.add_child(Element("""
+        <style>
+        .leaflet-tooltip.active-volcano-label {
+            background: transparent; border: 0; box-shadow: none;
+            padding: 0; margin-left: 0; pointer-events: none;
+        }
+        .leaflet-tooltip.active-volcano-label::before { display: none; }
+        </style>
+        """))
 
     if japan_overview:
         m.fit_bounds([[bbox[1], bbox[0]], [bbox[3], bbox[2]]])
@@ -2648,7 +2673,7 @@ with st.sidebar:
         "日本の活火山（111）を表示",
         value=True,
         key="show_active_volcanoes",
-        help="添付CSVの代表座標を赤い丸（白縁）で表示します。衛星データの再取得は不要です。",
+        help="添付CSVの代表座標を赤い三角形と火山名を常時表示します。衛星データの再取得は不要です。",
     )
 
     so2_opacity = st.slider(
@@ -4043,7 +4068,7 @@ with st.expander("表示・最大値・風データについて"):
     if japan_overview:
         st.markdown(
             "- 日本周辺モードは衛星SO₂・雲量の広域表示専用です。\n"
-            "- 赤い丸（白縁）は添付CSVの火山代表地点です。火口中心とは限りません。\n"
+            "- 赤い三角形は添付CSVの火山代表地点です。火口中心とは限りません。\n"
             "- SO₂は従来の固定色階級で表示し、0.0004 mol/m²未満は透明です。\n"
             "- 表示値はSentinel Hubで再サンプリングされた値です。\n"
             "- 広域監視のため、個別火山の放出率推定は行いません。"
