@@ -2221,9 +2221,10 @@ def create_so2_map_export_png(
                 continue
             x, y = point_xy(latitude, longitude)
             radius = max(3, round(output_width / 220))
-            draw.polygon(
-                [(x, y - radius), (x - radius, y + radius), (x + radius, y + radius)],
+            draw.ellipse(
+                (x - radius, y - radius, x + radius, y + radius),
                 fill=(176, 32, 32, 255), outline=(255, 255, 255, 255),
+                width=1,
             )
 
     if maximum is not None and not japan_overview:
@@ -2477,18 +2478,21 @@ def build_map(
     if show_active_volcanoes:
         volcano_group = folium.FeatureGroup(name="日本の活火山（111）", show=True)
         for name, latitude, longitude in ACTIVE_VOLCANOES:
-            folium.Marker(
-                [latitude, longitude],
+            # Leafletのベクター描画。外部マーカー画像・DivIconを使用しない。
+            folium.CircleMarker(
+                location=[latitude, longitude],
+                radius=5,
+                color="#ffffff",
+                weight=1.5,
+                opacity=1.0,
+                fill=True,
+                fill_color="#b02020",
+                fill_opacity=1.0,
                 tooltip=folium.Tooltip(escape(name)),
                 popup=folium.Popup(
                     f"<b>{escape(name)}</b><br>代表緯度：{latitude:.6f}°<br>"
                     f"代表経度：{longitude:.6f}°<br>代表地点（火口中心とは限りません）",
                     max_width=270,
-                ),
-                icon=folium.DivIcon(
-                    icon_size=(16, 16), icon_anchor=(8, 8),
-                    html='<div style="font-size:15px;color:#b02020;line-height:16px;'
-                         'text-align:center;text-shadow:0 0 2px white,0 0 3px white;">▲</div>',
                 ),
             ).add_to(volcano_group)
         volcano_group.add_to(m)
@@ -2644,7 +2648,7 @@ with st.sidebar:
         "日本の活火山（111）を表示",
         value=True,
         key="show_active_volcanoes",
-        help="添付CSVの代表座標を赤い三角形で表示します。衛星データの再取得は不要です。",
+        help="添付CSVの代表座標を赤い丸（白縁）で表示します。衛星データの再取得は不要です。",
     )
 
     so2_opacity = st.slider(
@@ -4039,7 +4043,7 @@ with st.expander("表示・最大値・風データについて"):
     if japan_overview:
         st.markdown(
             "- 日本周辺モードは衛星SO₂・雲量の広域表示専用です。\n"
-            "- 赤い三角形は添付CSVの火山代表地点です。火口中心とは限りません。\n"
+            "- 赤い丸（白縁）は添付CSVの火山代表地点です。火口中心とは限りません。\n"
             "- SO₂は従来の固定色階級で表示し、0.0004 mol/m²未満は透明です。\n"
             "- 表示値はSentinel Hubで再サンプリングされた値です。\n"
             "- 広域監視のため、個別火山の放出率推定は行いません。"
