@@ -1,4 +1,5 @@
 import io
+from html import escape
 import json
 import math
 import os
@@ -41,6 +42,123 @@ PLUME_THRESHOLD_MOL_M2 = 0.001
 MAX_DIRECTION_DIFFERENCE_DEG = 45.0
 
 VOLCANO_FILE = Path(__file__).resolve().parent / "volcanoes.json"
+
+# 広域監視用: 添付「日本の活火山111_十進度一覧.csv」の代表座標をそのまま使用。
+# 個別解析の火口座標（volcanoes.json）は従来のまま。
+JAPAN_OVERVIEW_BBOX = (120.0, 20.0, 153.0, 49.0)
+ACTIVE_VOLCANOES = (
+    ('知床硫黄山', 44.133333, 145.161389),
+    ('羅臼岳', 44.075833, 145.122222),
+    ('天頂山', 44.044444, 145.085833),
+    ('摩周', 43.572222, 144.560833),
+    ('アトサヌプリ', 43.610278, 144.438611),
+    ('雄阿寒岳', 43.454167, 144.164722),
+    ('雌阿寒岳', 43.386389, 144.008611),
+    ('丸山', 43.4175, 143.031111),
+    ('大雪山', 43.663611, 142.854167),
+    ('十勝岳', 43.417778, 142.686389),
+    ('利尻山', 45.178611, 141.241944),
+    ('樽前山', 42.690556, 141.376667),
+    ('恵庭岳', 42.793333, 141.285278),
+    ('倶多楽', 42.505278, 141.144444),
+    ('有珠山', 42.543889, 140.839167),
+    ('羊蹄山', 42.826667, 140.811389),
+    ('ニセコ', 42.885278, 140.640556),
+    ('北海道駒ヶ岳', 42.063333, 140.677222),
+    ('恵山', 41.804722, 141.166111),
+    ('渡島大島', 41.51, 139.367222),
+    ('恐山', 41.278611, 141.12),
+    ('岩木山', 40.655833, 140.303056),
+    ('八甲田山', 40.658889, 140.877222),
+    ('十和田', 40.459444, 140.91),
+    ('秋田焼山', 39.963889, 140.756944),
+    ('八幡平', 39.957778, 140.854167),
+    ('岩手山', 39.8525, 141.001111),
+    ('秋田駒ヶ岳', 39.761111, 140.799444),
+    ('鳥海山', 39.099167, 140.048889),
+    ('栗駒山', 38.960833, 140.788333),
+    ('鳴子', 38.728889, 140.734444),
+    ('肘折', 38.599167, 140.161667),
+    ('蔵王山', 38.143611, 140.44),
+    ('吾妻山', 37.735278, 140.244444),
+    ('安達太良山', 37.633056, 140.283056),
+    ('磐梯山', 37.601111, 140.072222),
+    ('沼沢', 37.444444, 139.566111),
+    ('燧ヶ岳', 36.955, 139.285278),
+    ('那須岳', 37.124722, 139.962778),
+    ('高原山', 36.9, 139.776667),
+    ('男体山', 36.765, 139.490833),
+    ('日光白根山', 36.798611, 139.375833),
+    ('赤城山', 36.560278, 139.193333),
+    ('榛名山', 36.477222, 138.850833),
+    ('草津白根山', 36.643889, 138.527778),
+    ('浅間山', 36.406389, 138.523056),
+    ('横岳', 36.087222, 138.320278),
+    ('新潟焼山', 36.920833, 138.035833),
+    ('妙高山', 36.891389, 138.113611),
+    ('弥陀ヶ原', 36.571111, 137.589722),
+    ('焼岳', 36.226944, 137.586944),
+    ('アカンダナ山', 36.200278, 137.572778),
+    ('乗鞍岳', 36.106389, 137.553611),
+    ('御嶽山', 35.892778, 137.480278),
+    ('白山', 36.155, 136.771389),
+    ('富士山', 35.360833, 138.7275),
+    ('箱根山', 35.233333, 139.020833),
+    ('伊豆東部火山群', 34.903056, 139.094722),
+    ('伊豆大島', 34.724444, 139.394444),
+    ('利島', 34.520278, 139.279167),
+    ('新島', 34.396944, 139.270278),
+    ('神津島', 34.219444, 139.153056),
+    ('三宅島', 34.093611, 139.526111),
+    ('御蔵島', 33.874444, 139.601944),
+    ('八丈島', 33.136944, 139.766111),
+    ('青ヶ島', 32.458333, 139.759167),
+    ('ベヨネース列岩', 31.918333, 140.021667),
+    ('須美寿島', 31.439722, 140.050556),
+    ('伊豆鳥島', 30.483889, 140.303056),
+    ('孀婦岩', 29.794167, 140.341944),
+    ('西之島', 27.246944, 140.874444),
+    ('海形海山', 26.709167, 141.074167),
+    ('海徳海山', 26.126667, 141.101667),
+    ('噴火浅根', 25.455, 141.238333),
+    ('硫黄島', 24.750556, 141.289167),
+    ('北福徳堆', 24.416667, 141.416667),
+    ('福徳岡ノ場', 24.284722, 141.481111),
+    ('南日吉海山', 23.5, 141.935),
+    ('日光海山', 23.078333, 142.325556),
+    ('三瓶山', 35.140556, 132.621667),
+    ('阿武火山群', 34.449444, 131.401944),
+    ('鶴見岳・伽藍岳', 33.286667, 131.429722),
+    ('由布岳', 33.282222, 131.390278),
+    ('九重山', 33.085833, 131.248889),
+    ('阿蘇山', 32.884444, 131.103889),
+    ('雲仙岳', 32.761389, 130.298889),
+    ('福江火山群', 32.656667, 128.848889),
+    ('霧島山', 31.934167, 130.861667),
+    ('米丸・住吉池', 31.776111, 130.565278),
+    ('若尊', 31.663333, 130.798333),
+    ('桜島', 31.5925, 130.656667),
+    ('池田・山川', 31.213333, 130.567222),
+    ('開聞岳', 31.18, 130.528333),
+    ('薩摩硫黄島', 30.793056, 130.305278),
+    ('口永良部島', 30.443333, 130.217222),
+    ('口之島', 29.968056, 129.925556),
+    ('中之島', 29.859167, 129.856944),
+    ('諏訪之瀬島', 29.638333, 129.713889),
+    ('硫黄鳥島', 27.881111, 128.2225),
+    ('西表島北北東海底火山', 24.566667, 123.933333),
+    ('茂世路岳', 45.388889, 148.8375),
+    ('散布山', 45.3375, 147.920278),
+    ('指臼岳', 45.099722, 148.019444),
+    ('小田萌山', 45.028333, 147.9175),
+    ('択捉焼山', 45.011944, 147.871111),
+    ('択捉阿登佐岳', 44.8075, 147.130833),
+    ('ベルタルベ山', 44.461667, 146.931944),
+    ('ルルイ岳', 44.454444, 146.139444),
+    ('爺爺岳', 44.353333, 146.252222),
+    ('羅臼山', 43.978889, 145.7325),
+    ('泊山', 43.843889, 145.504444),
+)
 
 # 診断専用: Streamlitセッションごとの進捗通知。計算式・数値には影響しない。
 _MSM_DIAGNOSTIC = contextvars.ContextVar("msm_diagnostic", default=None)
@@ -1907,6 +2025,19 @@ def _web_mercator_tile_xy(
     return x, y
 
 
+def overview_mercator_rgba(image, bbox):
+    """経緯度等間隔の画像をWeb Mercatorの行配置へ変換（最近傍、色階級維持）。"""
+    rgba = np.asarray(image)
+    height = rgba.shape[0]
+    south, north = float(bbox[1]), float(bbox[3])
+    y_north = math.asinh(math.tan(math.radians(north)))
+    y_south = math.asinh(math.tan(math.radians(south)))
+    y = y_north + (np.arange(height) + 0.5) / height * (y_south - y_north)
+    lat = np.degrees(np.arctan(np.sinh(y)))
+    source_rows = np.clip(((north - lat) / (north - south) * height).astype(int), 0, height - 1)
+    return rgba[source_rows, :, :]
+
+
 def create_so2_map_export_png(
     so2_png: bytes,
     bbox: list[float],
@@ -1914,6 +2045,8 @@ def create_so2_map_export_png(
     crater_lon: float,
     maximum,
     zoom: int = 8,
+    japan_overview: bool = False,
+    show_active_volcanoes: bool = False,
 ) -> tuple[bytes, str | None]:
     """
     OpenStreetMap背景へSO₂画像、火口、10 km円、30 km円を重ね、
@@ -1988,6 +2121,8 @@ def create_so2_map_export_png(
         Image.Resampling.LANCZOS,
     ).convert("RGBA")
 
+    if japan_overview:
+        overlay = Image.fromarray(overview_mercator_rgba(overlay, bbox))
     result = Image.alpha_composite(base, overlay)
     draw = ImageDraw.Draw(result)
 
@@ -2055,31 +2190,43 @@ def create_so2_map_export_png(
             width=width,
         )
 
-    draw_distance_circle(10.0)
-    draw_distance_circle(30.0)
+    if not japan_overview:
+        draw_distance_circle(10.0)
+        draw_distance_circle(30.0)
 
-    crater_x, crater_y = point_xy(
-        crater_lat,
-        crater_lon,
-    )
-    marker_radius = max(6, round(output_width / 120))
-    draw.polygon(
-        [
-            (crater_x, crater_y - marker_radius),
-            (
-                crater_x - marker_radius,
-                crater_y + marker_radius,
-            ),
-            (
-                crater_x + marker_radius,
-                crater_y + marker_radius,
-            ),
-        ],
-        fill=(0, 0, 0, 255),
-        outline=(255, 255, 255, 255),
-    )
+        crater_x, crater_y = point_xy(
+            crater_lat,
+            crater_lon,
+        )
+        marker_radius = max(6, round(output_width / 120))
+        draw.polygon(
+            [
+                (crater_x, crater_y - marker_radius),
+                (
+                    crater_x - marker_radius,
+                    crater_y + marker_radius,
+                ),
+                (
+                    crater_x + marker_radius,
+                    crater_y + marker_radius,
+                ),
+            ],
+            fill=(0, 0, 0, 255),
+            outline=(255, 255, 255, 255),
+        )
 
-    if maximum is not None:
+    if show_active_volcanoes:
+        for name, latitude, longitude in ACTIVE_VOLCANOES:
+            if not (west <= longitude <= east and south <= latitude <= north):
+                continue
+            x, y = point_xy(latitude, longitude)
+            radius = max(3, round(output_width / 220))
+            draw.polygon(
+                [(x, y - radius), (x - radius, y + radius), (x + radius, y + radius)],
+                fill=(176, 32, 32, 255), outline=(255, 255, 255, 255),
+            )
+
+    if maximum is not None and not japan_overview:
         peak_x, peak_y = point_xy(
             maximum["latitude"],
             maximum["longitude"],
@@ -2120,6 +2267,8 @@ def build_map(
     maximum,
     model_result=None,
     model_opacity: float = 0.65,
+    japan_overview: bool = False,
+    show_active_volcanoes: bool = True,
 ):
     m = folium.Map(
         location=[crater_lat, crater_lon],
@@ -2147,6 +2296,8 @@ def build_map(
     so2_image = np.asarray(
         Image.open(io.BytesIO(so2_png)).convert("RGBA")
     )
+    if japan_overview:
+        so2_image = overview_mercator_rgba(so2_image, bbox)
     folium.raster_layers.ImageOverlay(
         image=so2_image,
         bounds=[[bbox[1], bbox[0]], [bbox[3], bbox[2]]],
@@ -2163,6 +2314,8 @@ def build_map(
     cloud_image = np.asarray(
         Image.open(io.BytesIO(cloud_png)).convert("RGBA")
     )
+    if japan_overview:
+        cloud_image = overview_mercator_rgba(cloud_image, bbox)
     folium.raster_layers.ImageOverlay(
         image=cloud_image,
         bounds=[[bbox[1], bbox[0]], [bbox[3], bbox[2]]],
@@ -2172,7 +2325,7 @@ def build_map(
     ).add_to(cloud_group)
     cloud_group.add_to(m)
 
-    if model_result is not None:
+    if model_result is not None and not japan_overview:
         model_group = folium.FeatureGroup(
             name="準定常モデル SO₂",
             show=True,
@@ -2230,54 +2383,55 @@ def build_map(
         ).add_to(model_max_group)
         model_max_group.add_to(m)
 
-    crater_group = folium.FeatureGroup(
-        name="火口位置",
-        show=True,
-    )
-    folium.Marker(
-        [crater_lat, crater_lon],
-        tooltip="火口位置",
-        icon=folium.DivIcon(
-            html=(
-                '<div style="font-size:26px;color:black;'
-                'text-shadow:0 0 2px white;">▲</div>'
-            )
-        ),
-    ).add_to(crater_group)
-    crater_group.add_to(m)
+    if not japan_overview:
+        crater_group = folium.FeatureGroup(
+            name="火口位置",
+            show=True,
+        )
+        folium.Marker(
+            [crater_lat, crater_lon],
+            tooltip="火口位置",
+            icon=folium.DivIcon(
+                html=(
+                    '<div style="font-size:26px;color:black;'
+                    'text-shadow:0 0 2px white;">▲</div>'
+                )
+            ),
+        ).add_to(crater_group)
+        crater_group.add_to(m)
 
-    circle10_group = folium.FeatureGroup(
-        name="10 km円",
-        show=True,
-    )
-    folium.Circle(
-        [crater_lat, crater_lon],
-        radius=10_000,
-        color="black",
-        weight=2,
-        dash_array="6,5",
-        fill=False,
-        tooltip="火口から10 km",
-    ).add_to(circle10_group)
-    circle10_group.add_to(m)
+        circle10_group = folium.FeatureGroup(
+            name="10 km円",
+            show=True,
+        )
+        folium.Circle(
+            [crater_lat, crater_lon],
+            radius=10_000,
+            color="black",
+            weight=2,
+            dash_array="6,5",
+            fill=False,
+            tooltip="火口から10 km",
+        ).add_to(circle10_group)
+        circle10_group.add_to(m)
 
-    circle30_group = folium.FeatureGroup(
-        name="30 km円",
-        show=True,
-    )
-    folium.Circle(
-        [crater_lat, crater_lon],
-        radius=30_000,
-        color="black",
-        weight=2,
-        dash_array="6,5",
-        fill=False,
-        tooltip="火口から30 km",
-    ).add_to(circle30_group)
-    circle30_group.add_to(m)
+        circle30_group = folium.FeatureGroup(
+            name="30 km円",
+            show=True,
+        )
+        folium.Circle(
+            [crater_lat, crater_lon],
+            radius=30_000,
+            color="black",
+            weight=2,
+            dash_array="6,5",
+            fill=False,
+            tooltip="火口から30 km",
+        ).add_to(circle30_group)
+        circle30_group.add_to(m)
 
 
-    if maximum is not None:
+    if maximum is not None and not japan_overview:
         maximum_group = folium.FeatureGroup(
             name="最大カラム濃度位置（10–30 km）",
             show=True,
@@ -2320,6 +2474,28 @@ def build_map(
 
         maximum_group.add_to(m)
 
+    if show_active_volcanoes:
+        volcano_group = folium.FeatureGroup(name="日本の活火山（111）", show=True)
+        for name, latitude, longitude in ACTIVE_VOLCANOES:
+            folium.Marker(
+                [latitude, longitude],
+                tooltip=folium.Tooltip(escape(name)),
+                popup=folium.Popup(
+                    f"<b>{escape(name)}</b><br>代表緯度：{latitude:.6f}°<br>"
+                    f"代表経度：{longitude:.6f}°<br>代表地点（火口中心とは限りません）",
+                    max_width=270,
+                ),
+                icon=folium.DivIcon(
+                    icon_size=(16, 16), icon_anchor=(8, 8),
+                    html='<div style="font-size:15px;color:#b02020;line-height:16px;'
+                         'text-align:center;text-shadow:0 0 2px white,0 0 3px white;">▲</div>',
+                ),
+            ).add_to(volcano_group)
+        volcano_group.add_to(m)
+
+    if japan_overview:
+        m.fit_bounds([[bbox[1], bbox[0]], [bbox[3], bbox[2]]])
+
     add_fixed_legend(m)
 
     Fullscreen(position="topleft").add_to(m)
@@ -2355,7 +2531,7 @@ except RuntimeError as error:
 with st.sidebar:
     st.header("表示設定")
 
-    volcano_options = list(range(len(volcanoes))) + ["manual"]
+    volcano_options = list(range(len(volcanoes))) + ["japan", "manual"]
 
     selected_volcano_index = st.selectbox(
         "火山・火口を選択",
@@ -2364,11 +2540,17 @@ with st.sidebar:
         format_func=lambda option: (
             "任意地点（緯度・経度を手動入力）"
             if option == "manual"
+            else "日本周辺（広域監視）" if option == "japan"
             else volcano_display_name(volcanoes[option])
         ),
     )
 
-    if selected_volcano_index == "manual":
+    japan_overview = selected_volcano_index == "japan"
+    if japan_overview:
+        west, south, east, north = JAPAN_OVERVIEW_BBOX
+        crater_lat, crater_lon = (south + north) / 2, (west + east) / 2
+        volcano_name = "日本周辺（広域監視）"
+    elif selected_volcano_index == "manual":
         st.markdown("##### 任意地点の座標")
         manual_loc1, manual_loc2 = st.columns(2)
         with manual_loc1:
@@ -2422,12 +2604,16 @@ with st.sidebar:
         step=5,
     )
 
-    display_radius_km = st.selectbox(
-        "表示範囲（中心からの距離）",
-        [40, 50, 60, 80, 100],
-        index=2,
-        format_func=lambda value: f"{value} km",
-    )
+    if japan_overview:
+        st.caption("表示範囲：北緯20～49°、東経120～153°（全111活火山を含む）")
+        display_radius_km = None
+    else:
+        display_radius_km = st.selectbox(
+            "表示範囲（中心からの距離）",
+            [40, 50, 60, 80, 100],
+            index=2,
+            format_func=lambda value: f"{value} km",
+        )
 
     image_size = st.select_slider(
         "画像サイズ",
@@ -2439,7 +2625,9 @@ with st.sidebar:
     crater_lat = float(crater_lat)
     crater_lon = float(crater_lon)
 
-    if selected_volcano_index == "manual":
+    if japan_overview:
+        st.caption("衛星SO₂・雲量の監視専用（火口基準の解析なし）")
+    elif selected_volcano_index == "manual":
         st.caption(
             "解析中心：任意地点\n\n"
             f"緯度 {crater_lat:.4f}°、経度 {crater_lon:.4f}°"
@@ -2451,6 +2639,13 @@ with st.sidebar:
         )
 
     st.subheader("レイヤー設定")
+
+    show_active_volcanoes = st.checkbox(
+        "日本の活火山（111）を表示",
+        value=True,
+        key="show_active_volcanoes",
+        help="添付CSVの代表座標を赤い三角形で表示します。衛星データの再取得は不要です。",
+    )
 
     so2_opacity = st.slider(
         "SO₂レイヤーの透明度",
@@ -2475,14 +2670,18 @@ with st.sidebar:
 
     st.subheader("準定常ガス拡散モデル")
 
-    run_model_calculation = st.checkbox(
-        "モデル計算を実行する",
-        value=True,
-        help=(
-            "OFFの場合はTROPOMI SO₂と雲量だけを取得し、"
-            "MSM-Pの取得・準定常モデル・放出率推定は実行しません。"
-        ),
-    )
+    if japan_overview:
+        st.info("日本周辺では、風データの取得・ピーク検索・モデル計算・放出率推定を行いません。")
+        run_model_calculation = False
+    else:
+        run_model_calculation = st.checkbox(
+            "モデル計算を実行する",
+            value=True,
+            help=(
+                "OFFの場合はTROPOMI SO₂と雲量だけを取得し、"
+                "MSM-Pの取得・準定常モデル・放出率推定は実行しません。"
+            ),
+        )
 
     st.markdown("##### モデル平均化分解能")
 
@@ -2535,7 +2734,8 @@ with st.sidebar:
     pattern_count = (
         len(selected_jst_hours) * len(selected_pressure_levels)
     )
-    st.caption(f"計算パターン数：{pattern_count} / 6")
+    if not japan_overview:
+        st.caption(f"計算パターン数：{pattern_count} / 6")
 
     pattern_selection_valid = (
         not run_model_calculation
@@ -2630,11 +2830,17 @@ if not client_id or not client_secret:
     )
 
 
+# 広域・個別モードを切り替えた直後に旧解析結果を誤表示しない。
+previous_viewer = st.session_state.get("viewer")
+if previous_viewer is not None and previous_viewer.get("japan_overview", False) != japan_overview:
+    st.session_state.pop("viewer", None)
+del previous_viewer
+
 if run:
     if not client_id or not client_secret:
         st.stop()
 
-    bbox = radius_bbox(
+    bbox = list(JAPAN_OVERVIEW_BBOX) if japan_overview else radius_bbox(
         crater_lat,
         crater_lon,
         float(display_radius_km),
@@ -2665,7 +2871,8 @@ if run:
                 client_id,
                 client_secret,
             )
-            report_progress("CDSE認証完了・SO₂画像取得中 (1/5)")
+            total_requests = 4 if japan_overview else 5
+            report_progress(f"CDSE認証完了・SO₂画像取得中 (1/{total_requests})")
 
             so2_png = request_process(
                 token=token,
@@ -2677,7 +2884,7 @@ if run:
                 mime_type="image/png",
             )
 
-            report_progress("SO₂画像取得完了・SO₂数値取得中 (2/5)")
+            report_progress(f"SO₂画像取得完了・SO₂数値取得中 (2/{total_requests})")
             # 表示・クリック値取得用の高解像度格子。
             so2_tiff = request_process(
                 token=token,
@@ -2689,28 +2896,32 @@ if run:
                 mime_type="image/tiff",
             )
 
-            report_progress("SO₂数値取得完了・ピーク判定格子取得中 (3/5)")
-            # ピーク検索は表示用768×768等では行わず、従来の粗い格子を使用。
-            # 約5.5 km（南北）×3.5 km（東西）のTROPOMI相当格子を
-            # 別途取得し、元画素相当のピクセル数を数える。
-            detection_width, detection_height = plume_detection_grid_size(
-                bbox=bbox,
-                center_latitude=crater_lat,
-                target_ns_km=5.5,
-                target_ew_km=3.5,
-            )
-            plume_detection_tiff = request_process_rectangular(
-                token=token,
-                bbox=bbox,
-                target_date=selected_date,
-                width=detection_width,
-                height=detection_height,
-                min_qa=min_qa,
-                evalscript=float_so2_evalscript(),
-                mime_type="image/tiff",
-            )
+            if not japan_overview:
+                report_progress("SO₂数値取得完了・ピーク判定格子取得中 (3/5)")
+                # ピーク検索は表示用768×768等では行わず、従来の粗い格子を使用。
+                # 約5.5 km（南北）×3.5 km（東西）のTROPOMI相当格子を
+                # 別途取得し、元画素相当のピクセル数を数える。
+                detection_width, detection_height = plume_detection_grid_size(
+                    bbox=bbox,
+                    center_latitude=crater_lat,
+                    target_ns_km=5.5,
+                    target_ew_km=3.5,
+                )
+                plume_detection_tiff = request_process_rectangular(
+                    token=token,
+                    bbox=bbox,
+                    target_date=selected_date,
+                    width=detection_width,
+                    height=detection_height,
+                    min_qa=min_qa,
+                    evalscript=float_so2_evalscript(),
+                    mime_type="image/tiff",
+                )
 
-            report_progress("ピーク判定格子取得完了・雲量画像取得中 (4/5)")
+            report_progress(
+                "SO₂数値取得完了・雲量画像取得中 (3/4)" if japan_overview
+                else "ピーク判定格子取得完了・雲量画像取得中 (4/5)"
+            )
             cloud_png = request_process(
                 token=token,
                 bbox=bbox,
@@ -2721,7 +2932,7 @@ if run:
                 mime_type="image/png",
             )
 
-            report_progress("雲量画像取得完了・雲量数値取得中 (5/5)")
+            report_progress(f"雲量画像取得完了・雲量数値取得中 ({total_requests}/{total_requests})")
             cloud_tiff = request_process(
                 token=token,
                 bbox=bbox,
@@ -2734,35 +2945,38 @@ if run:
 
             report_progress("全データ取得完了・GeoTIFF展開中")
             so2_array, so2_transform = read_float_tiff(so2_tiff)
-            plume_detection_array, plume_detection_transform = read_float_tiff(
-                plume_detection_tiff
-            )
+            if not japan_overview:
+                plume_detection_array, plume_detection_transform = read_float_tiff(
+                    plume_detection_tiff
+                )
             cloud_array, cloud_transform = read_float_tiff(cloud_tiff)
             report_progress("GeoTIFF展開完了・解析処理中")
             if cloud_array.shape != so2_array.shape:
                 raise RuntimeError("SO₂と雲量の格子形状が一致しません。")
 
-            report_progress("10～30 kmの最大濃度検索中")
-            maximum = find_annulus_maximum(
-                array=plume_detection_array,
-                transform=plume_detection_transform,
-                crater_lat=crater_lat,
-                crater_lon=crater_lon,
-                min_distance_km=10.0,
-                max_distance_km=30.0,
-                threshold_mol_m2=PLUME_THRESHOLD_MOL_M2,
-            )
-            report_progress("最大濃度検索完了")
-            if maximum is not None:
-                maximum["detection_grid_width"] = int(detection_width)
-                maximum["detection_grid_height"] = int(detection_height)
-                maximum["detection_resolution_ns_km"] = 5.5
-                maximum["detection_resolution_ew_km"] = 3.5
+            maximum = None
+            if not japan_overview:
+                report_progress("10～30 kmの最大濃度検索中")
+                maximum = find_annulus_maximum(
+                    array=plume_detection_array,
+                    transform=plume_detection_transform,
+                    crater_lat=crater_lat,
+                    crater_lon=crater_lon,
+                    min_distance_km=10.0,
+                    max_distance_km=30.0,
+                    threshold_mol_m2=PLUME_THRESHOLD_MOL_M2,
+                )
+                report_progress("最大濃度検索完了")
+                if maximum is not None:
+                    maximum["detection_grid_width"] = int(detection_width)
+                    maximum["detection_grid_height"] = int(detection_height)
+                    maximum["detection_resolution_ns_km"] = 5.5
+                    maximum["detection_resolution_ew_km"] = 3.5
 
             # 背景地図タイルの逐次HTTP取得は数分以上ブロックし得るため、
             # データ取得・モデル計算の経路から除外。保存要求時のみ生成する。
             so2_map_png, so2_map_tile_error = None, None
-            report_progress("ピーク解析完了・モデル計算へ")
+            report_progress("広域監視データ取得完了" if japan_overview else "ピーク解析完了・モデル計算へ")
             _MSM_DIAGNOSTIC.set(report_progress)
 
             tropomi_resolution = {
@@ -2975,7 +3189,8 @@ if run:
             "crater_lat": crater_lat,
             "crater_lon": crater_lon,
             "volcano_name": volcano_name,
-            "zoom": 8,
+            "zoom": 5 if japan_overview else 8,
+            "japan_overview": japan_overview,
         }
         _MSM_DIAGNOSTIC.set(report_progress)
         _grib_memory_checkpoint("解析終了・表示データ保存後")
@@ -3014,445 +3229,560 @@ else:
         maximum=data["maximum"],
         model_result=data.get("model_result"),
         model_opacity=model_opacity,
+        japan_overview=data.get("japan_overview", False),
+        show_active_volcanoes=show_active_volcanoes,
     )
 
+    if data.get("japan_overview", False):
+        st.caption(f"日本周辺（広域監視）｜観測日：{data['selected_date']}｜火山代表座標：添付CSV")
     map_result = st_folium(
         map_object,
         width=None,
         height=720,
         returned_objects=["last_clicked"],
-        key="tropomi_map",
+        key="tropomi_map_japan" if data.get("japan_overview", False) else "tropomi_map",
     )
 
-    left, right = st.columns(2)
-
-    with left:
+    if data.get("japan_overview", False):
         st.subheader("クリック位置の情報")
-
-        clicked = map_result.get("last_clicked")
-
+        clicked = (map_result or {}).get("last_clicked")
         if clicked:
-            click_lat = float(clicked["lat"])
-            click_lon = float(clicked["lng"])
+            click_lat, click_lon = float(clicked["lat"]), float(clicked["lng"])
+            click_value = value_at_click(data["array"], data["transform"], click_lat, click_lon)
+            st.write(f"緯度：{click_lat:.5f}°、経度：{click_lon:.5f}°")
+            st.write(
+                "SO₂カラム濃度：欠測" if click_value is None
+                else f"SO₂カラム濃度：**{click_value:.6g} mol/m²**"
+            )
+        else:
+            st.write("地図上をクリックすると、その地点のSO₂カラム濃度を表示します。")
+        st.info("広域監視モード：個別火山のピーク検索・MSM-P取得・放出率推定は実行していません。")
+    else:
+        left, right = st.columns(2)
 
-            click_distance = float(
-                haversine_km(
-                    data["crater_lat"],
-                    data["crater_lon"],
+        with left:
+            st.subheader("クリック位置の情報")
+
+            clicked = map_result.get("last_clicked")
+
+            if clicked:
+                click_lat = float(clicked["lat"])
+                click_lon = float(clicked["lng"])
+
+                click_distance = float(
+                    haversine_km(
+                        data["crater_lat"],
+                        data["crater_lon"],
+                        click_lat,
+                        click_lon,
+                    )
+                )
+
+                click_value = value_at_click(
+                    data["array"],
+                    data["transform"],
                     click_lat,
                     click_lon,
                 )
-            )
 
-            click_value = value_at_click(
-                data["array"],
-                data["transform"],
-                click_lat,
-                click_lon,
-            )
+                st.write(f"緯度：{click_lat:.5f}°")
+                st.write(f"経度：{click_lon:.5f}°")
+                st.write(
+                    f"火口からの距離：{click_distance:.2f} km"
+                )
 
-            st.write(f"緯度：{click_lat:.5f}°")
-            st.write(f"経度：{click_lon:.5f}°")
-            st.write(
-                f"火口からの距離：{click_distance:.2f} km"
-            )
-
-            if click_value is None:
-                st.write("SO₂カラム濃度：欠測")
+                if click_value is None:
+                    st.write("SO₂カラム濃度：欠測")
+                else:
+                    st.write(
+                        f"SO₂カラム濃度："
+                        f"**{click_value:.6g} mol/m²**"
+                    )
             else:
                 st.write(
-                    f"SO₂カラム濃度："
-                    f"**{click_value:.6g} mol/m²**"
+                    "地図上をクリックすると、"
+                    "その地点のSO₂値と火口からの距離を表示します。"
                 )
-        else:
-            st.write(
-                "地図上をクリックすると、"
-                "その地点のSO₂値と火口からの距離を表示します。"
+
+        with right:
+            st.subheader(
+                "最大カラム濃度"
+                "（火口から10～30 kmの範囲）"
             )
 
-    with right:
-        st.subheader(
-            "最大カラム濃度"
-            "（火口から10～30 kmの範囲）"
+            maximum = data["maximum"]
+
+            if maximum is None:
+                st.warning("10～30 km内に0.001 mol/m²以上のSO₂ピークを検出できませんでした。")
+            else:
+                st.metric(
+                    "SO₂カラム濃度",
+                    f"{maximum['value']:.6g} mol/m²",
+                )
+                st.write(
+                    f"火口からの距離："
+                    f"{maximum['distance_km']:.2f} km"
+                )
+                st.write(
+                    f"方位角：{maximum['bearing_deg']:.1f}°"
+                )
+                st.write(
+                    f"緯度：{maximum['latitude']:.5f}°"
+                )
+                st.write(
+                    f"経度：{maximum['longitude']:.5f}°"
+                )
+                st.caption(
+                    "約5.5 km×3.5 kmの判定格子で、10～30 km内の"
+                    "0.001 mol/m²以上の画素から最大値を採用しています。"
+                    "連結画素数による判定は行いません。"
+                )
+
+        st.divider()
+
+        st.subheader("任意地点の追加フィッティング")
+        st.caption(
+            "地図上の任意のTROPOMI画素をクリックし、"
+            "その地点と任意のカラム濃度を使ってモデルを再計算します。"
+            "手動フィッティングでは、0.001 mol/m²以上・10～30 km・"
+            "自動検出条件は適用しません。"
+            "自動ピークを検出できなかった場合でも実行できます。"
+            "自動計算結果は上書きされません。"
         )
 
-        maximum = data["maximum"]
+        clicked_for_manual = map_result.get("last_clicked")
+        manual_click_value = None
+        manual_click_lat = None
+        manual_click_lon = None
+        manual_click_distance = None
+        manual_click_bearing = None
 
-        if maximum is None:
-            st.warning("10～30 km内に0.001 mol/m²以上のSO₂ピークを検出できませんでした。")
-        else:
-            st.metric(
-                "SO₂カラム濃度",
-                f"{maximum['value']:.6g} mol/m²",
-            )
-            st.write(
-                f"火口からの距離："
-                f"{maximum['distance_km']:.2f} km"
-            )
-            st.write(
-                f"方位角：{maximum['bearing_deg']:.1f}°"
-            )
-            st.write(
-                f"緯度：{maximum['latitude']:.5f}°"
-            )
-            st.write(
-                f"経度：{maximum['longitude']:.5f}°"
-            )
-            st.caption(
-                "約5.5 km×3.5 kmの判定格子で、10～30 km内の"
-                "0.001 mol/m²以上の画素から最大値を採用しています。"
-                "連結画素数による判定は行いません。"
-            )
-
-    st.divider()
-
-    st.subheader("任意地点の追加フィッティング")
-    st.caption(
-        "地図上の任意のTROPOMI画素をクリックし、"
-        "その地点と任意のカラム濃度を使ってモデルを再計算します。"
-        "手動フィッティングでは、0.001 mol/m²以上・10～30 km・"
-        "自動検出条件は適用しません。"
-        "自動ピークを検出できなかった場合でも実行できます。"
-        "自動計算結果は上書きされません。"
-    )
-
-    clicked_for_manual = map_result.get("last_clicked")
-    manual_click_value = None
-    manual_click_lat = None
-    manual_click_lon = None
-    manual_click_distance = None
-    manual_click_bearing = None
-
-    if clicked_for_manual:
-        manual_click_lat = float(clicked_for_manual["lat"])
-        manual_click_lon = float(clicked_for_manual["lng"])
-        manual_click_value = value_at_click(
-            data["array"],
-            data["transform"],
-            manual_click_lat,
-            manual_click_lon,
-        )
-        manual_click_distance = float(
-            haversine_km(
-                data["crater_lat"],
-                data["crater_lon"],
-                manual_click_lat,
-                manual_click_lon,
-            )
-        )
-        manual_click_bearing = float(
-            bearing_deg(
-                data["crater_lat"],
-                data["crater_lon"],
-                manual_click_lat,
-                manual_click_lon,
-            )
-        )
-
-    # 自動ピークが無い場合でも、取得済みMSM-P風場から
-    # 手動フィッティングできる。
-    manual_candidates_source = data.get("msm_candidates", [])
-    if not manual_candidates_source:
-        manual_candidates_source = data.get("model_candidates", [])
-
-    manual_ready = (
-        data.get("run_model_calculation", True)
-        and bool(manual_candidates_source)
-        and manual_click_value is not None
-        and np.isfinite(manual_click_value)
-        and manual_click_distance is not None
-        and manual_click_distance > 0.0
-    )
-
-    manual_col1, manual_col2 = st.columns(2)
-
-    with manual_col1:
         if clicked_for_manual:
-            st.write(
-                f"選択地点：緯度 {manual_click_lat:.5f}° / "
-                f"経度 {manual_click_lon:.5f}°"
+            manual_click_lat = float(clicked_for_manual["lat"])
+            manual_click_lon = float(clicked_for_manual["lng"])
+            manual_click_value = value_at_click(
+                data["array"],
+                data["transform"],
+                manual_click_lat,
+                manual_click_lon,
             )
-            st.write(
-                f"火口からの距離：{manual_click_distance:.2f} km"
+            manual_click_distance = float(
+                haversine_km(
+                    data["crater_lat"],
+                    data["crater_lon"],
+                    manual_click_lat,
+                    manual_click_lon,
+                )
             )
-            st.write(
-                f"火口からの方位：{manual_click_bearing:.1f}°"
-            )
-        else:
-            st.info(
-                "先に地図上でフィッティング対象の画素をクリックしてください。"
+            manual_click_bearing = float(
+                bearing_deg(
+                    data["crater_lat"],
+                    data["crater_lon"],
+                    manual_click_lat,
+                    manual_click_lon,
+                )
             )
 
-    with manual_col2:
-        default_manual_value = (
-            float(manual_click_value)
-            if manual_click_value is not None
+        # 自動ピークが無い場合でも、取得済みMSM-P風場から
+        # 手動フィッティングできる。
+        manual_candidates_source = data.get("msm_candidates", [])
+        if not manual_candidates_source:
+            manual_candidates_source = data.get("model_candidates", [])
+
+        manual_ready = (
+            data.get("run_model_calculation", True)
+            and bool(manual_candidates_source)
+            and manual_click_value is not None
             and np.isfinite(manual_click_value)
-            and manual_click_value > 0.0
-            else 0.001
+            and manual_click_distance is not None
+            and manual_click_distance > 0.0
         )
 
-        # 選択ピクセルが変わった場合だけ、入力欄を新しいクリック値へ更新する。
-        # 同じピクセルのままの場合は、利用者が手入力した値を維持する。
-        current_click_signature = None
-        if (
-            manual_click_lat is not None
-            and manual_click_lon is not None
-        ):
-            current_click_signature = (
-                round(float(manual_click_lat), 6),
-                round(float(manual_click_lon), 6),
+        manual_col1, manual_col2 = st.columns(2)
+
+        with manual_col1:
+            if clicked_for_manual:
+                st.write(
+                    f"選択地点：緯度 {manual_click_lat:.5f}° / "
+                    f"経度 {manual_click_lon:.5f}°"
+                )
+                st.write(
+                    f"火口からの距離：{manual_click_distance:.2f} km"
+                )
+                st.write(
+                    f"火口からの方位：{manual_click_bearing:.1f}°"
+                )
+            else:
+                st.info(
+                    "先に地図上でフィッティング対象の画素をクリックしてください。"
+                )
+
+        with manual_col2:
+            default_manual_value = (
+                float(manual_click_value)
+                if manual_click_value is not None
+                and np.isfinite(manual_click_value)
+                and manual_click_value > 0.0
+                else 0.001
             )
 
-        previous_click_signature = st.session_state.get(
-            "manual_tropomi_click_signature"
-        )
+            # 選択ピクセルが変わった場合だけ、入力欄を新しいクリック値へ更新する。
+            # 同じピクセルのままの場合は、利用者が手入力した値を維持する。
+            current_click_signature = None
+            if (
+                manual_click_lat is not None
+                and manual_click_lon is not None
+            ):
+                current_click_signature = (
+                    round(float(manual_click_lat), 6),
+                    round(float(manual_click_lon), 6),
+                )
 
-        if (
-            current_click_signature is not None
-            and current_click_signature
-            != previous_click_signature
-        ):
-            st.session_state["manual_tropomi_value"] = (
-                default_manual_value
-            )
-            st.session_state[
+            previous_click_signature = st.session_state.get(
                 "manual_tropomi_click_signature"
-            ] = current_click_signature
-            # 新しいピクセルを選択した時点で、前回の手動結果はクリアする。
-            data["manual_fitting_result"] = None
-            st.session_state["viewer"] = data
-
-        elif "manual_tropomi_value" not in st.session_state:
-            st.session_state["manual_tropomi_value"] = (
-                default_manual_value
             )
 
-        manual_tropomi_value = st.number_input(
-            "手動指定TROPOMIカラム濃度（mol/m²）",
-            min_value=0.000001,
-            max_value=1.0,
-            step=0.0001,
-            format="%.6f",
-            key="manual_tropomi_value",
-            help=(
-                "選択ピクセルが変わると、その地点のカラム濃度へ"
-                "自動更新されます。同じピクセルのままでは、"
-                "手入力した値を維持します。"
-                "手動フィッティングでは0.001 mol/m²未満でも使用できます。"
-            ),
+            if (
+                current_click_signature is not None
+                and current_click_signature
+                != previous_click_signature
+            ):
+                st.session_state["manual_tropomi_value"] = (
+                    default_manual_value
+                )
+                st.session_state[
+                    "manual_tropomi_click_signature"
+                ] = current_click_signature
+                # 新しいピクセルを選択した時点で、前回の手動結果はクリアする。
+                data["manual_fitting_result"] = None
+                st.session_state["viewer"] = data
+
+            elif "manual_tropomi_value" not in st.session_state:
+                st.session_state["manual_tropomi_value"] = (
+                    default_manual_value
+                )
+
+            manual_tropomi_value = st.number_input(
+                "手動指定TROPOMIカラム濃度（mol/m²）",
+                min_value=0.000001,
+                max_value=1.0,
+                step=0.0001,
+                format="%.6f",
+                key="manual_tropomi_value",
+                help=(
+                    "選択ピクセルが変わると、その地点のカラム濃度へ"
+                    "自動更新されます。同じピクセルのままでは、"
+                    "手入力した値を維持します。"
+                    "手動フィッティングでは0.001 mol/m²未満でも使用できます。"
+                ),
+            )
+
+        manual_button = st.button(
+            "選択した濃度で追加フィッティングを実行",
+            type="secondary",
+            use_container_width=True,
+            disabled=not manual_ready,
         )
 
-    manual_button = st.button(
-        "選択した濃度で追加フィッティングを実行",
-        type="secondary",
-        use_container_width=True,
-        disabled=not manual_ready,
-    )
-
-    if manual_button:
-        manual_target = {
-            "value": float(manual_tropomi_value),
-            "latitude": float(manual_click_lat),
-            "longitude": float(manual_click_lon),
-            "distance_km": float(manual_click_distance),
-            "bearing_deg": float(manual_click_bearing),
-        }
-
-        manual_candidates = []
-        manual_errors = []
-
-        with st.spinner(
-            "選択地点の流下距離に合わせてモデルを再計算しています…"
-        ):
-            for original_candidate in manual_candidates_source:
-                try:
-                    candidate_field = original_candidate["msm_field"]
-
-                    candidate_result = calculate_quasi_steady_model(
-                        msm_field=candidate_field,
-                        crater_latitude=data["crater_lat"],
-                        crater_longitude=data["crater_lon"],
-                        bbox=data["bbox"],
-                        output_size=int(data["model_grid_size"]),
-                        emission_rate_t_day=float(
-                            data["emission_rate_t_day"]
-                        ),
-                        maximum_distance_km=float(
-                            data["maximum_axis_km"]
-                        ),
-                        lateral_half_width_km=float(
-                            data["lateral_half_width_km"]
-                        ),
-                        tropomi_peak_distance_km=float(
-                            manual_target["distance_km"]
-                        ),
-                        peak_distance_half_width_km=5.0,
-                        target_ns_km=float(
-                            data["model_resolution_ns_km"]
-                        ),
-                        target_ew_km=float(
-                            data["model_resolution_ew_km"]
-                        ),
-                    )
-
-                    candidate_result = add_manual_fitting_diagnostics(
-                        candidate_result,
-                        manual_target,
-                        float(data["emission_rate_t_day"]),
-                    )
-
-                    manual_candidates.append(
-                        {
-                            "requested_jst_hour": original_candidate.get(
-                                "requested_jst_hour",
-                                original_candidate["jst_hour"],
-                            ),
-                            "jst_hour": int(
-                                original_candidate["jst_hour"]
-                            ),
-                            "utc_hour": int(
-                                original_candidate.get(
-                                    "utc_hour",
-                                    candidate_field["utc_hour"],
-                                )
-                            ),
-                            "pressure_level": int(
-                                original_candidate["pressure_level"]
-                            ),
-                            "model_result": candidate_result,
-                            "msm_field": candidate_field,
-                            "emission_height_m": original_candidate.get(
-                                "emission_height_m"
-                            ),
-                        }
-                    )
-                except Exception as error:
-                    manual_errors.append(
-                        {
-                            "jst_hour": original_candidate.get(
-                                "jst_hour"
-                            ),
-                            "pressure_level": original_candidate.get(
-                                "pressure_level"
-                            ),
-                            "error": str(error),
-                        }
-                    )
-
-        if manual_candidates:
-            manual_optimal, manual_reason = choose_optimal_candidate(
-                manual_candidates
-            )
-            data["manual_fitting_result"] = {
-                "target": manual_target,
-                "candidates": manual_candidates,
-                "candidate_errors": manual_errors,
-                "optimal_candidate": manual_optimal,
-                "selection_reason": manual_reason,
+        if manual_button:
+            manual_target = {
+                "value": float(manual_tropomi_value),
+                "latitude": float(manual_click_lat),
+                "longitude": float(manual_click_lon),
+                "distance_km": float(manual_click_distance),
+                "bearing_deg": float(manual_click_bearing),
             }
-            st.session_state["viewer"] = data
-            st.success("追加フィッティングが完了しました。")
-            st.rerun()
-        else:
-            st.error(
-                "選択した地点について、すべてのモデル候補の再計算に"
-                "失敗しました。"
+
+            manual_candidates = []
+            manual_errors = []
+
+            with st.spinner(
+                "選択地点の流下距離に合わせてモデルを再計算しています…"
+            ):
+                for original_candidate in manual_candidates_source:
+                    try:
+                        candidate_field = original_candidate["msm_field"]
+
+                        candidate_result = calculate_quasi_steady_model(
+                            msm_field=candidate_field,
+                            crater_latitude=data["crater_lat"],
+                            crater_longitude=data["crater_lon"],
+                            bbox=data["bbox"],
+                            output_size=int(data["model_grid_size"]),
+                            emission_rate_t_day=float(
+                                data["emission_rate_t_day"]
+                            ),
+                            maximum_distance_km=float(
+                                data["maximum_axis_km"]
+                            ),
+                            lateral_half_width_km=float(
+                                data["lateral_half_width_km"]
+                            ),
+                            tropomi_peak_distance_km=float(
+                                manual_target["distance_km"]
+                            ),
+                            peak_distance_half_width_km=5.0,
+                            target_ns_km=float(
+                                data["model_resolution_ns_km"]
+                            ),
+                            target_ew_km=float(
+                                data["model_resolution_ew_km"]
+                            ),
+                        )
+
+                        candidate_result = add_manual_fitting_diagnostics(
+                            candidate_result,
+                            manual_target,
+                            float(data["emission_rate_t_day"]),
+                        )
+
+                        manual_candidates.append(
+                            {
+                                "requested_jst_hour": original_candidate.get(
+                                    "requested_jst_hour",
+                                    original_candidate["jst_hour"],
+                                ),
+                                "jst_hour": int(
+                                    original_candidate["jst_hour"]
+                                ),
+                                "utc_hour": int(
+                                    original_candidate.get(
+                                        "utc_hour",
+                                        candidate_field["utc_hour"],
+                                    )
+                                ),
+                                "pressure_level": int(
+                                    original_candidate["pressure_level"]
+                                ),
+                                "model_result": candidate_result,
+                                "msm_field": candidate_field,
+                                "emission_height_m": original_candidate.get(
+                                    "emission_height_m"
+                                ),
+                            }
+                        )
+                    except Exception as error:
+                        manual_errors.append(
+                            {
+                                "jst_hour": original_candidate.get(
+                                    "jst_hour"
+                                ),
+                                "pressure_level": original_candidate.get(
+                                    "pressure_level"
+                                ),
+                                "error": str(error),
+                            }
+                        )
+
+            if manual_candidates:
+                manual_optimal, manual_reason = choose_optimal_candidate(
+                    manual_candidates
+                )
+                data["manual_fitting_result"] = {
+                    "target": manual_target,
+                    "candidates": manual_candidates,
+                    "candidate_errors": manual_errors,
+                    "optimal_candidate": manual_optimal,
+                    "selection_reason": manual_reason,
+                }
+                st.session_state["viewer"] = data
+                st.success("追加フィッティングが完了しました。")
+                st.rerun()
+            else:
+                st.error(
+                    "選択した地点について、すべてのモデル候補の再計算に"
+                    "失敗しました。"
+                )
+                if manual_errors:
+                    st.dataframe(
+                        manual_errors,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
+        manual_fitting_result = data.get("manual_fitting_result")
+        if manual_fitting_result:
+            manual_target = manual_fitting_result["target"]
+            manual_optimal = manual_fitting_result["optimal_candidate"]
+            manual_model = manual_optimal["model_result"]
+
+            st.markdown("#### 追加フィッティング結果")
+
+            mt1, mt2, mt3, mt4 = st.columns(4)
+            mt1.metric(
+                "手動指定TROPOMI濃度",
+                f"{manual_target['value']:.6g} mol/m²",
             )
-            if manual_errors:
+            mt2.metric(
+                "選択地点の流下距離",
+                f"{manual_target['distance_km']:.2f} km",
+            )
+            mt3.metric(
+                "採用モデル",
+                (
+                    f"{manual_optimal['jst_hour']:02d}:00 JST / "
+                    f"{manual_optimal['pressure_level']} hPa"
+                ),
+            )
+            mt4.metric(
+                "流向差",
+                f"{manual_model['peak_direction_difference_deg']:.1f}°",
+            )
+
+            mf1, mf2, mf3 = st.columns(3)
+            mf1.metric(
+                "モデルピーク濃度",
+                f"{manual_model['max_value']:.6g} mol/m²",
+            )
+            mf2.metric(
+                "推定放出率",
+                (
+                    f"{manual_model['fitted_emission_rate_t_day']:.1f} "
+                    "t/day"
+                ),
+            )
+            mf3.metric(
+                "補正放出率（×3）",
+                (
+                    f"{manual_model['corrected_emission_rate_t_day']:.1f} "
+                    "t/day"
+                ),
+            )
+
+            if manual_model["emission_qa_pass"]:
+                st.success(
+                    "参考QA：PASS "
+                    "（指定濃度 ≥ 0.001 mol/m²、流向差 ≤ 45°）"
+                )
+            else:
+                st.warning(
+                    "手動フィッティングでは自動検出条件を制約として"
+                    "適用していないため、以下に該当していても"
+                    "放出率を参考値として算出しています。"
+                    "\n\n"
+                    + "\n\n".join(
+                        f"・{reason}"
+                        for reason in manual_model[
+                            "emission_qa_reasons"
+                        ]
+                    )
+                )
+
+            with st.expander("手動フィッティング候補の比較"):
+                manual_rows = []
+                for candidate in sorted(
+                    manual_fitting_result["candidates"],
+                    key=lambda item: (
+                        item["jst_hour"],
+                        -item["pressure_level"],
+                    ),
+                ):
+                    candidate_model = candidate["model_result"]
+                    manual_rows.append(
+                        {
+                            "最適": (
+                                "○"
+                                if (
+                                    candidate["jst_hour"]
+                                    == manual_optimal["jst_hour"]
+                                    and candidate["pressure_level"]
+                                    == manual_optimal["pressure_level"]
+                                )
+                                else ""
+                            ),
+                            "時刻（JST）": (
+                                f"{candidate['jst_hour']:02d}:00"
+                            ),
+                            "気圧面": (
+                                f"{candidate['pressure_level']} hPa"
+                            ),
+                            "モデルピーク": (
+                                f"{candidate_model['max_value']:.6g}"
+                            ),
+                            "流向差": (
+                                f"{candidate_model['peak_direction_difference_deg']:.3f}°"
+                            ),
+                            "推定放出率": (
+                                f"{candidate_model['fitted_emission_rate_t_day']:.1f}"
+                            ),
+                            "補正放出率": (
+                                f"{candidate_model['corrected_emission_rate_t_day']:.1f}"
+                            ),
+                        }
+                    )
                 st.dataframe(
-                    manual_errors,
+                    manual_rows,
                     use_container_width=True,
                     hide_index=True,
                 )
-
-    manual_fitting_result = data.get("manual_fitting_result")
-    if manual_fitting_result:
-        manual_target = manual_fitting_result["target"]
-        manual_optimal = manual_fitting_result["optimal_candidate"]
-        manual_model = manual_optimal["model_result"]
-
-        st.markdown("#### 追加フィッティング結果")
-
-        mt1, mt2, mt3, mt4 = st.columns(4)
-        mt1.metric(
-            "手動指定TROPOMI濃度",
-            f"{manual_target['value']:.6g} mol/m²",
-        )
-        mt2.metric(
-            "選択地点の流下距離",
-            f"{manual_target['distance_km']:.2f} km",
-        )
-        mt3.metric(
-            "採用モデル",
-            (
-                f"{manual_optimal['jst_hour']:02d}:00 JST / "
-                f"{manual_optimal['pressure_level']} hPa"
-            ),
-        )
-        mt4.metric(
-            "流向差",
-            f"{manual_model['peak_direction_difference_deg']:.1f}°",
-        )
-
-        mf1, mf2, mf3 = st.columns(3)
-        mf1.metric(
-            "モデルピーク濃度",
-            f"{manual_model['max_value']:.6g} mol/m²",
-        )
-        mf2.metric(
-            "推定放出率",
-            (
-                f"{manual_model['fitted_emission_rate_t_day']:.1f} "
-                "t/day"
-            ),
-        )
-        mf3.metric(
-            "補正放出率（×3）",
-            (
-                f"{manual_model['corrected_emission_rate_t_day']:.1f} "
-                "t/day"
-            ),
-        )
-
-        if manual_model["emission_qa_pass"]:
-            st.success(
-                "参考QA：PASS "
-                "（指定濃度 ≥ 0.001 mol/m²、流向差 ≤ 45°）"
-            )
-        else:
-            st.warning(
-                "手動フィッティングでは自動検出条件を制約として"
-                "適用していないため、以下に該当していても"
-                "放出率を参考値として算出しています。"
-                "\n\n"
-                + "\n\n".join(
-                    f"・{reason}"
-                    for reason in manual_model[
-                        "emission_qa_reasons"
-                    ]
+                st.caption(
+                    manual_fitting_result["selection_reason"]
                 )
+
+            if st.button(
+                "追加フィッティング結果をクリア",
+                use_container_width=True,
+            ):
+                data["manual_fitting_result"] = None
+                st.session_state["viewer"] = data
+                st.rerun()
+
+        st.divider()
+        st.subheader("準定常ガス拡散モデル")
+
+        if not data.get("run_model_calculation", True):
+            st.info(
+                "モデル計算はOFFです。"
+                "TROPOMI SO₂・雲量・プルーム判定のみ実行しました。"
             )
 
-        with st.expander("手動フィッティング候補の比較"):
-            manual_rows = []
+        model_result = data.get("model_result")
+        model_error = data.get("model_error")
+        msm_field = data.get("msm_field")
+
+        model_candidates = data.get("model_candidates", [])
+        candidate_errors = data.get("model_candidate_errors", [])
+        tropomi_resolution = data.get(
+            "tropomi_resolution",
+            {"ns_km": 5.5, "ew_km": 3.5, "method": "ユーザー指定"},
+        )
+
+        resolution1, resolution2 = st.columns(2)
+        resolution1.metric(
+            "モデル平均化分解能（南北）",
+            f"{tropomi_resolution['ns_km']:.1f} km",
+        )
+        resolution2.metric(
+            "モデル平均化分解能（東西）",
+            f"{tropomi_resolution['ew_km']:.1f} km",
+        )
+        st.caption(
+            "モデルは高解像度で内部計算した後、"
+            "指定した分解能へ面積平均しています。"
+        )
+
+        if model_candidates:
+            st.markdown("#### 計算パターンの比較")
+            comparison_rows = []
+            optimal_jst_hour = data.get("optimal_jst_hour")
+            optimal_pressure = data.get("optimal_pressure_level")
+
             for candidate in sorted(
-                manual_fitting_result["candidates"],
+                model_candidates,
                 key=lambda item: (
                     item["jst_hour"],
                     -item["pressure_level"],
                 ),
             ):
-                candidate_model = candidate["model_result"]
-                manual_rows.append(
+                result = candidate["model_result"]
+                comparison_rows.append(
                     {
                         "最適": (
                             "○"
                             if (
-                                candidate["jst_hour"]
-                                == manual_optimal["jst_hour"]
+                                candidate["jst_hour"] == optimal_jst_hour
                                 and candidate["pressure_level"]
-                                == manual_optimal["pressure_level"]
+                                == optimal_pressure
                             )
                             else ""
                         ),
@@ -3462,298 +3792,202 @@ else:
                         "気圧面": (
                             f"{candidate['pressure_level']} hPa"
                         ),
-                        "モデルピーク": (
-                            f"{candidate_model['max_value']:.6g}"
-                        ),
                         "流向差": (
-                            f"{candidate_model['peak_direction_difference_deg']:.3f}°"
+                            f"{result['peak_direction_difference_deg']:.3f}°"
+                        ),
+                        "火口風速": (
+                            f"{result['crater_speed_ms']:.2f} m/s"
+                        ),
+                        "モデルピーク": (
+                            f"{result['max_value']:.6g} mol/m²"
                         ),
                         "推定放出率": (
-                            f"{candidate_model['fitted_emission_rate_t_day']:.1f}"
-                        ),
-                        "補正放出率": (
-                            f"{candidate_model['corrected_emission_rate_t_day']:.1f}"
+                            f"{result['fitted_emission_rate_t_day']:.1f} t/day"
+                            if result["fitted_emission_rate_t_day"] is not None
+                            else "QA不適合"
                         ),
                     }
                 )
+
             st.dataframe(
-                manual_rows,
+                comparison_rows,
                 use_container_width=True,
                 hide_index=True,
             )
-            st.caption(
-                manual_fitting_result["selection_reason"]
-            )
 
-        if st.button(
-            "追加フィッティング結果をクリア",
-            use_container_width=True,
-        ):
-            data["manual_fitting_result"] = None
-            st.session_state["viewer"] = data
-            st.rerun()
-
-    st.divider()
-    st.subheader("準定常ガス拡散モデル")
-
-    if not data.get("run_model_calculation", True):
-        st.info(
-            "モデル計算はOFFです。"
-            "TROPOMI SO₂・雲量・プルーム判定のみ実行しました。"
-        )
-
-    model_result = data.get("model_result")
-    model_error = data.get("model_error")
-    msm_field = data.get("msm_field")
-
-    model_candidates = data.get("model_candidates", [])
-    candidate_errors = data.get("model_candidate_errors", [])
-    tropomi_resolution = data.get(
-        "tropomi_resolution",
-        {"ns_km": 5.5, "ew_km": 3.5, "method": "ユーザー指定"},
-    )
-
-    resolution1, resolution2 = st.columns(2)
-    resolution1.metric(
-        "モデル平均化分解能（南北）",
-        f"{tropomi_resolution['ns_km']:.1f} km",
-    )
-    resolution2.metric(
-        "モデル平均化分解能（東西）",
-        f"{tropomi_resolution['ew_km']:.1f} km",
-    )
-    st.caption(
-        "モデルは高解像度で内部計算した後、"
-        "指定した分解能へ面積平均しています。"
-    )
-
-    if model_candidates:
-        st.markdown("#### 計算パターンの比較")
-        comparison_rows = []
-        optimal_jst_hour = data.get("optimal_jst_hour")
-        optimal_pressure = data.get("optimal_pressure_level")
-
-        for candidate in sorted(
-            model_candidates,
-            key=lambda item: (
-                item["jst_hour"],
-                -item["pressure_level"],
-            ),
-        ):
-            result = candidate["model_result"]
-            comparison_rows.append(
-                {
-                    "最適": (
-                        "○"
-                        if (
-                            candidate["jst_hour"] == optimal_jst_hour
-                            and candidate["pressure_level"]
-                            == optimal_pressure
-                        )
-                        else ""
-                    ),
-                    "時刻（JST）": (
-                        f"{candidate['jst_hour']:02d}:00"
-                    ),
-                    "気圧面": (
-                        f"{candidate['pressure_level']} hPa"
-                    ),
-                    "流向差": (
-                        f"{result['peak_direction_difference_deg']:.3f}°"
-                    ),
-                    "火口風速": (
-                        f"{result['crater_speed_ms']:.2f} m/s"
-                    ),
-                    "モデルピーク": (
-                        f"{result['max_value']:.6g} mol/m²"
-                    ),
-                    "推定放出率": (
-                        f"{result['fitted_emission_rate_t_day']:.1f} t/day"
-                        if result["fitted_emission_rate_t_day"] is not None
-                        else "QA不適合"
-                    ),
-                }
-            )
-
-        st.dataframe(
-            comparison_rows,
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        st.success(
-            "最適解："
-            f"**{optimal_jst_hour:02d}:00 JST・"
-            f"{optimal_pressure} hPa**"
-        )
-        st.caption(
-            "選択理由："
-            f"{data.get('optimal_selection_reason', '')}"
-        )
-
-    if candidate_errors:
-        with st.expander(
-            f"計算できなかったパターン（{len(candidate_errors)}件）"
-        ):
-            for item in candidate_errors:
-                st.write(
-                    f"- {item['jst_hour']:02d}:00 JST・"
-                    f"{item['pressure_level']} hPa："
-                    f"{item['error']}"
-                )
-
-    if model_error and data.get("run_model_calculation", True):
-        st.warning(
-            "MSM-P取得またはモデル計算に失敗しました。"
-            "TROPOMIデータのみ表示しています。\n\n"
-            f"エラー内容：{model_error}"
-        )
-    elif model_result is not None and msm_field is not None:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric(
-            "仮定SO₂放出率",
-            f"{data['emission_rate_t_day']:.0f} t/day",
-        )
-        m2.metric(
-            "モデル最大カラム濃度",
-            f"{model_result['max_value']:.6g} mol/m²",
-        )
-        m3.metric(
-            "最大カラム濃度の方位角",
-            f"{model_result['max_bearing_deg']:.1f}°",
-        )
-        m4.metric(
-            "最大カラム濃度の流下距離",
-            f"{model_result['max_distance_km']:.2f} km",
-        )
-        st.write(
-            "最適パターン："
-            f"**{data['optimal_jst_hour']:02d}:00 JST** "
-            f"（{msm_field['analysis_time']}）／ "
-            f"**{msm_field['pressure_level']} hPa**"
-        )
-        st.write(
-            "モデル平均化解像度："
-            f"**南北 {model_result['tropomi_ns_km']:.2f} km × "
-            f"東西 {model_result['tropomi_ew_km']:.2f} km**"
-        )
-        st.markdown("#### 火口位置のMSM-P風")
-
-        wind1, wind2, wind3, wind4 = st.columns(4)
-
-        wind1.metric(
-            "風速",
-            f"{model_result['crater_speed_ms']:.2f} m/s",
-        )
-        wind2.metric(
-            "風向（吹いてくる方向）",
-            f"{model_result['crater_wind_from_deg']:.1f}°",
-        )
-        wind3.metric(
-            "移流方向",
-            f"{model_result['crater_transport_to_deg']:.1f}°",
-        )
-        wind4.metric(
-            "u / v成分",
-            (
-                f"{model_result['crater_u_ms']:.2f} / "
-                f"{model_result['crater_v_ms']:.2f} m/s"
-            ),
-        )
-        st.write(
-            f"放出率換算：**{model_result['emission_kg_s']:.4f} kg/s** "
-            f"= **{model_result['emission_mol_s']:.2f} mol/s**"
-        )
-        st.write(
-            "モデルピーク検索範囲："
-            f"**{model_result['peak_distance_min_km']:.2f}～"
-            f"{model_result['peak_distance_max_km']:.2f} km** "
-            "（TROPOMIピーク流下距離 "
-            f"{model_result['tropomi_peak_distance_km']:.2f} km ±5 km）"
-        )
-        st.divider()
-        st.markdown("#### ピークカラム濃度フィッティングによる放出率")
-
-        fit1, fit2, fit3, fit4 = st.columns(4)
-
-        fit1.metric(
-            "TROPOMIピーク",
-            f"{model_result['tropomi_peak_value']:.6g} mol/m²",
-        )
-        fit2.metric(
-            "モデルピーク",
-            f"{model_result['max_value']:.6g} mol/m²",
-        )
-        if model_result["emission_qa_pass"]:
-            fit3.metric(
-                "推定放出率",
-                (
-                    f"{model_result['fitted_emission_rate_t_day']:.1f} "
-                    "t/day"
-                ),
-            )
-            fit4.metric(
-                "補正放出率（×3）",
-                (
-                    f"{model_result['corrected_emission_rate_t_day']:.1f} "
-                    "t/day"
-                ),
-            )
-        else:
-            fit3.metric("推定放出率", "算出対象外")
-            fit4.metric("補正放出率（×3）", "算出対象外")
-
-        st.write(
-            "ピーク濃度比（TROPOMI／モデル）："
-            f"**{model_result['peak_ratio_tropomi_model']:.3f}**"
-        )
-        direction1, direction2, direction3 = st.columns(3)
-
-        direction1.metric(
-            "TROPOMIピーク流向",
-            f"{model_result['tropomi_peak_bearing_deg']:.1f}°",
-        )
-        direction2.metric(
-            "モデルピーク流向",
-            f"{model_result['max_bearing_deg']:.1f}°",
-        )
-        direction3.metric(
-            "流向差の絶対値",
-            (
-                f"{model_result['peak_direction_difference_deg']:.1f}°"
-            ),
-            help=(
-                "|TROPOMIピーク流向－モデルピーク流向|を、"
-                "0°／360°を考慮した最小角度差で表示します。"
-            ),
-        )
-        if model_result["emission_qa_pass"]:
             st.success(
-                "放出率推定QA：PASS "
-                "（ピーク ≥ 0.001 mol/m²、流向差 ≤ 45°）"
+                "最適解："
+                f"**{optimal_jst_hour:02d}:00 JST・"
+                f"{optimal_pressure} hPa**"
             )
-        else:
+            st.caption(
+                "選択理由："
+                f"{data.get('optimal_selection_reason', '')}"
+            )
+
+        if candidate_errors:
+            with st.expander(
+                f"計算できなかったパターン（{len(candidate_errors)}件）"
+            ):
+                for item in candidate_errors:
+                    st.write(
+                        f"- {item['jst_hour']:02d}:00 JST・"
+                        f"{item['pressure_level']} hPa："
+                        f"{item['error']}"
+                    )
+
+        if model_error and data.get("run_model_calculation", True):
             st.warning(
-                "放出率推定QA：FAIL\n\n"
-                + "\n\n".join(
-                    f"・{reason}"
-                    for reason in model_result["emission_qa_reasons"]
-                )
+                "MSM-P取得またはモデル計算に失敗しました。"
+                "TROPOMIデータのみ表示しています。\n\n"
+                f"エラー内容：{model_error}"
             )
-        st.caption(
-            "ピークが0.001 mol/m²以上、"
-            "かつ流向差が45°以下の場合のみ放出率を算出します。"
-            "推定放出率 ＝ 入力した仮定放出率 × "
-            "（TROPOMIピークカラム濃度／モデルピークカラム濃度）。"
-            "モデル濃度が放出率に比例することを利用しています。"
-            "補正放出率は、この推定放出率を3倍した値です。"
-        )
-        st.caption(
-            "横方向拡散幅は論文式(11) "
-            "σy = 0.045 × (23/V′ + 4.75) × x^0.86 を使用しています。"
-            "表示するSO₂カラム濃度は式(8)を鉛直方向に解析積分し、""ユーザーが指定した分解能へ面積平均した値です。"
-            "このため、地表から無限高度までの全カラムでは排出高度は計算値に影響しません。"
-        )
+        elif model_result is not None and msm_field is not None:
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric(
+                "仮定SO₂放出率",
+                f"{data['emission_rate_t_day']:.0f} t/day",
+            )
+            m2.metric(
+                "モデル最大カラム濃度",
+                f"{model_result['max_value']:.6g} mol/m²",
+            )
+            m3.metric(
+                "最大カラム濃度の方位角",
+                f"{model_result['max_bearing_deg']:.1f}°",
+            )
+            m4.metric(
+                "最大カラム濃度の流下距離",
+                f"{model_result['max_distance_km']:.2f} km",
+            )
+            st.write(
+                "最適パターン："
+                f"**{data['optimal_jst_hour']:02d}:00 JST** "
+                f"（{msm_field['analysis_time']}）／ "
+                f"**{msm_field['pressure_level']} hPa**"
+            )
+            st.write(
+                "モデル平均化解像度："
+                f"**南北 {model_result['tropomi_ns_km']:.2f} km × "
+                f"東西 {model_result['tropomi_ew_km']:.2f} km**"
+            )
+            st.markdown("#### 火口位置のMSM-P風")
+
+            wind1, wind2, wind3, wind4 = st.columns(4)
+
+            wind1.metric(
+                "風速",
+                f"{model_result['crater_speed_ms']:.2f} m/s",
+            )
+            wind2.metric(
+                "風向（吹いてくる方向）",
+                f"{model_result['crater_wind_from_deg']:.1f}°",
+            )
+            wind3.metric(
+                "移流方向",
+                f"{model_result['crater_transport_to_deg']:.1f}°",
+            )
+            wind4.metric(
+                "u / v成分",
+                (
+                    f"{model_result['crater_u_ms']:.2f} / "
+                    f"{model_result['crater_v_ms']:.2f} m/s"
+                ),
+            )
+            st.write(
+                f"放出率換算：**{model_result['emission_kg_s']:.4f} kg/s** "
+                f"= **{model_result['emission_mol_s']:.2f} mol/s**"
+            )
+            st.write(
+                "モデルピーク検索範囲："
+                f"**{model_result['peak_distance_min_km']:.2f}～"
+                f"{model_result['peak_distance_max_km']:.2f} km** "
+                "（TROPOMIピーク流下距離 "
+                f"{model_result['tropomi_peak_distance_km']:.2f} km ±5 km）"
+            )
+            st.divider()
+            st.markdown("#### ピークカラム濃度フィッティングによる放出率")
+
+            fit1, fit2, fit3, fit4 = st.columns(4)
+
+            fit1.metric(
+                "TROPOMIピーク",
+                f"{model_result['tropomi_peak_value']:.6g} mol/m²",
+            )
+            fit2.metric(
+                "モデルピーク",
+                f"{model_result['max_value']:.6g} mol/m²",
+            )
+            if model_result["emission_qa_pass"]:
+                fit3.metric(
+                    "推定放出率",
+                    (
+                        f"{model_result['fitted_emission_rate_t_day']:.1f} "
+                        "t/day"
+                    ),
+                )
+                fit4.metric(
+                    "補正放出率（×3）",
+                    (
+                        f"{model_result['corrected_emission_rate_t_day']:.1f} "
+                        "t/day"
+                    ),
+                )
+            else:
+                fit3.metric("推定放出率", "算出対象外")
+                fit4.metric("補正放出率（×3）", "算出対象外")
+
+            st.write(
+                "ピーク濃度比（TROPOMI／モデル）："
+                f"**{model_result['peak_ratio_tropomi_model']:.3f}**"
+            )
+            direction1, direction2, direction3 = st.columns(3)
+
+            direction1.metric(
+                "TROPOMIピーク流向",
+                f"{model_result['tropomi_peak_bearing_deg']:.1f}°",
+            )
+            direction2.metric(
+                "モデルピーク流向",
+                f"{model_result['max_bearing_deg']:.1f}°",
+            )
+            direction3.metric(
+                "流向差の絶対値",
+                (
+                    f"{model_result['peak_direction_difference_deg']:.1f}°"
+                ),
+                help=(
+                    "|TROPOMIピーク流向－モデルピーク流向|を、"
+                    "0°／360°を考慮した最小角度差で表示します。"
+                ),
+            )
+            if model_result["emission_qa_pass"]:
+                st.success(
+                    "放出率推定QA：PASS "
+                    "（ピーク ≥ 0.001 mol/m²、流向差 ≤ 45°）"
+                )
+            else:
+                st.warning(
+                    "放出率推定QA：FAIL\n\n"
+                    + "\n\n".join(
+                        f"・{reason}"
+                        for reason in model_result["emission_qa_reasons"]
+                    )
+                )
+            st.caption(
+                "ピークが0.001 mol/m²以上、"
+                "かつ流向差が45°以下の場合のみ放出率を算出します。"
+                "推定放出率 ＝ 入力した仮定放出率 × "
+                "（TROPOMIピークカラム濃度／モデルピークカラム濃度）。"
+                "モデル濃度が放出率に比例することを利用しています。"
+                "補正放出率は、この推定放出率を3倍した値です。"
+            )
+            st.caption(
+                "横方向拡散幅は論文式(11) "
+                "σy = 0.045 × (23/V′ + 4.75) × x^0.86 を使用しています。"
+                "表示するSO₂カラム濃度は式(8)を鉛直方向に解析積分し、""ユーザーが指定した分解能へ面積平均した値です。"
+                "このため、地表から無限高度までの全カラムでは排出高度は計算値に影響しません。"
+            )
 
     download_left, download_right = st.columns(2)
 
@@ -3768,17 +4002,21 @@ else:
                         crater_lat=data["crater_lat"],
                         crater_lon=data["crater_lon"],
                         maximum=data["maximum"],
-                        zoom=8,
+                        zoom=5 if data.get("japan_overview", False) else 8,
+                        japan_overview=data.get("japan_overview", False),
+                        show_active_volcanoes=show_active_volcanoes,
                     )
                     st.session_state["viewer"]["so2_map_png"] = export_png
                     st.session_state["viewer"]["so2_map_tile_error"] = export_error
+                    st.session_state["viewer"]["export_show_active_volcanoes"] = show_active_volcanoes
                 except Exception as error:
                     st.error(f"保存用画像の生成に失敗しました: {error}")
         if data.get("so2_map_tile_error"):
             st.warning("背景地図タイルの一部を取得できませんでした。")
-        if data.get("so2_map_png") is not None:
+        if data.get("so2_map_png") is not None and data.get("export_show_active_volcanoes") == show_active_volcanoes:
             st.download_button(
-                "SO₂表示画像を保存（地図・10/30 km円付きPNG）",
+                "SO₂表示画像を保存（広域地図PNG）" if data.get("japan_overview", False)
+                else "SO₂表示画像を保存（地図・10/30 km円付きPNG）",
                 data=data["so2_map_png"],
                 file_name=f"tropomi_so2_{data['selected_date'].isoformat()}.png",
                 mime="image/png",
@@ -3798,36 +4036,45 @@ else:
         )
 
 with st.expander("表示・最大値・風データについて"):
-    st.markdown(
-        """
-- SO₂レイヤーは指定された固定階級で色分けしています。
-- 0.0004 mol/m²未満は透明表示です。
-- 最大値は、QA条件を適用したSO₂数値GeoTIFFから計算します。
-- 各格子中心と火口の大円距離を求め、10 km以上30 km以下の格子だけを対象にしています。
-- 表示値はSentinel Hubで地図格子へ再サンプリングされた値です。
-- TROPOMI Level-2 NetCDFの元ピクセル値と完全に同一ではありません。
-- 準定常モデルの横方向拡散幅は論文式(11)の大気不安定条件を使用します。
-- MSMのGRIB2予報値を使用し、終了時刻から過去5時間の風速場を毎時30分に切り替えます。
-- モデルカラム濃度は式(8)の鉛直解析積分値です。
-- モデルは高解像度で内部計算した後、約5.5 km×3.5 kmのTROPOMI相当格子へ面積平均して表示します。
-- 放出率は1 t = 1,000 kgとして、t/day → kg/s → mol/sの順に変換します。
-- モデルピークは、10～30 km内で検出したTROPOMIピークの火口からの流下距離±5 kmの環状帯内で検索します。
-- モデル計算結果の上段には、仮定SO₂放出率、モデル最大カラム濃度、最大カラム濃度の方位角、最大カラム濃度の流下距離を表示します。
-- 最大6つの時刻×気圧面パターンを計算し、ピーク流向差が最小の候補を最適解とします。
-- 流向差が同じ場合は13時JSTに近い時刻を優先します。
-- さらに同値の場合は、残った候補の火口風速平均が5 m/s以上なら高い気圧面（低高度側）、5 m/s未満なら低い気圧面（高高度側）を選択します。
-- ピークフィッティング放出率は、入力放出率にTROPOMIピーク／モデルピークの比を乗じて算出します。
-- 地図で選択した任意地点と任意のカラム濃度を使い、取得済みのMSM-P風候補で追加フィッティングできます。
-- 自動ピークを検出できない場合でも、MSM-P風場の取得に成功していれば手動追加フィッティングを実行できます。
-- 手動追加フィッティングでは、0.001 mol/m²以上、10～30 km、自動ピーク検出条件を適用しません。
-- 手動追加フィッティングは自動結果を上書きせず、別枠の参考値として表示します。
-- 補正放出率はピークフィッティング放出率の3倍として表示します。
-- TROPOMIピーク流向とモデルピーク流向は、火口から各ピーク地点への方位角（北0°、東90°、南180°、西270°）です。
-- 流向差の絶対値は、0°／360°を考慮した0～180°の最小角度差です。
-- 火口位置の風は、火口から半径10 km以内のMSM-P格子を距離二乗逆数で内挿して算出します。
-- 風向は風が吹いてくる方向、移流方向はその反対方向です。
-        """
-    )
+    if japan_overview:
+        st.markdown(
+            "- 日本周辺モードは衛星SO₂・雲量の広域表示専用です。\n"
+            "- 赤い三角形は添付CSVの火山代表地点です。火口中心とは限りません。\n"
+            "- SO₂は従来の固定色階級で表示し、0.0004 mol/m²未満は透明です。\n"
+            "- 表示値はSentinel Hubで再サンプリングされた値です。\n"
+            "- 広域監視のため、個別火山の放出率推定は行いません。"
+        )
+    else:
+        st.markdown(
+            """
+    - SO₂レイヤーは指定された固定階級で色分けしています。
+    - 0.0004 mol/m²未満は透明表示です。
+    - 最大値は、QA条件を適用したSO₂数値GeoTIFFから計算します。
+    - 各格子中心と火口の大円距離を求め、10 km以上30 km以下の格子だけを対象にしています。
+    - 表示値はSentinel Hubで地図格子へ再サンプリングされた値です。
+    - TROPOMI Level-2 NetCDFの元ピクセル値と完全に同一ではありません。
+    - 準定常モデルの横方向拡散幅は論文式(11)の大気不安定条件を使用します。
+    - MSMのGRIB2予報値を使用し、終了時刻から過去5時間の風速場を毎時30分に切り替えます。
+    - モデルカラム濃度は式(8)の鉛直解析積分値です。
+    - モデルは高解像度で内部計算した後、約5.5 km×3.5 kmのTROPOMI相当格子へ面積平均して表示します。
+    - 放出率は1 t = 1,000 kgとして、t/day → kg/s → mol/sの順に変換します。
+    - モデルピークは、10～30 km内で検出したTROPOMIピークの火口からの流下距離±5 kmの環状帯内で検索します。
+    - モデル計算結果の上段には、仮定SO₂放出率、モデル最大カラム濃度、最大カラム濃度の方位角、最大カラム濃度の流下距離を表示します。
+    - 最大6つの時刻×気圧面パターンを計算し、ピーク流向差が最小の候補を最適解とします。
+    - 流向差が同じ場合は13時JSTに近い時刻を優先します。
+    - さらに同値の場合は、残った候補の火口風速平均が5 m/s以上なら高い気圧面（低高度側）、5 m/s未満なら低い気圧面（高高度側）を選択します。
+    - ピークフィッティング放出率は、入力放出率にTROPOMIピーク／モデルピークの比を乗じて算出します。
+    - 地図で選択した任意地点と任意のカラム濃度を使い、取得済みのMSM-P風候補で追加フィッティングできます。
+    - 自動ピークを検出できない場合でも、MSM-P風場の取得に成功していれば手動追加フィッティングを実行できます。
+    - 手動追加フィッティングでは、0.001 mol/m²以上、10～30 km、自動ピーク検出条件を適用しません。
+    - 手動追加フィッティングは自動結果を上書きせず、別枠の参考値として表示します。
+    - 補正放出率はピークフィッティング放出率の3倍として表示します。
+    - TROPOMIピーク流向とモデルピーク流向は、火口から各ピーク地点への方位角（北0°、東90°、南180°、西270°）です。
+    - 流向差の絶対値は、0°／360°を考慮した0～180°の最小角度差です。
+    - 火口位置の風は、火口から半径10 km以内のMSM-P格子を距離二乗逆数で内挿して算出します。
+    - 風向は風が吹いてくる方向、移流方向はその反対方向です。
+            """
+        )
 
 
 st.divider()
