@@ -2326,6 +2326,40 @@ def build_map(
     ).add_to(cloud_group)
     cloud_group.add_to(m)
 
+    # CSSで描く常設マーカー。スマートフォンでDivIconが画像に化ける問題を回避。
+    # 透明なCircleMarkerをクリック領域にし、中心のTooltipを図形として使用する。
+    def analysis_symbol(location, shape, color, size, popup):
+        polygons = {
+            "triangle": "50% 0%, 100% 100%, 0% 100%",
+            "diamond": "50% 0%, 100% 50%, 50% 100%, 0% 50%",
+            "star": (
+                "50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, "
+                "50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%"
+            ),
+        }
+        polygon = polygons[shape]
+        shadow = "white" if shape == "triangle" else "#111111"
+        html = (
+            f'<span style="display:block;width:{size}px;height:{size}px;'
+            f'filter:drop-shadow(0 0 1px {shadow}) drop-shadow(0 0 1px {shadow});">'
+            f'<span style="display:block;width:100%;height:100%;background:{color};'
+            f'-webkit-clip-path:polygon({polygon});clip-path:polygon({polygon});">'
+            '</span></span>'
+        )
+        return folium.CircleMarker(
+            location=location,
+            radius=size / 2 + 2,
+            stroke=False,
+            fill=True,
+            fill_color=color,
+            fill_opacity=0.0,
+            tooltip=folium.Tooltip(
+                html, permanent=True, direction="center", offset=(0, 0),
+                sticky=False, opacity=1.0, class_name="analysis-marker-symbol",
+            ),
+            popup=popup,
+        )
+
     if model_result is not None and not japan_overview:
         model_group = folium.FeatureGroup(
             name="準定常モデル SO₂",
@@ -2359,9 +2393,9 @@ def build_map(
             name="モデル最大カラム濃度",
             show=True,
         )
-        folium.Marker(
+        analysis_symbol(
             [model_result["max_latitude"], model_result["max_longitude"]],
-            tooltip="モデル最大カラム濃度",
+            shape="diamond", color="#00ff00", size=22,
             popup=folium.Popup(
                 (
                     "<b>準定常モデル最大値</b><br>"
@@ -2375,12 +2409,6 @@ def build_map(
                 ),
                 max_width=320,
             ),
-            icon=folium.DivIcon(
-                html=(
-                    '<div style="font-size:30px;color:#00ff00;'
-                    '-webkit-text-stroke:2px black;">◆</div>'
-                )
-            ),
         ).add_to(model_max_group)
         model_max_group.add_to(m)
 
@@ -2389,14 +2417,12 @@ def build_map(
             name="火口位置",
             show=True,
         )
-        folium.Marker(
+        analysis_symbol(
             [crater_lat, crater_lon],
-            tooltip="火口位置",
-            icon=folium.DivIcon(
-                html=(
-                    '<div style="font-size:26px;color:black;'
-                    'text-shadow:0 0 2px white;">▲</div>'
-                )
+            shape="triangle", color="#111111", size=18,
+            popup=folium.Popup(
+                f"<b>火口位置</b><br>緯度：{crater_lat:.5f}°<br>経度：{crater_lon:.5f}°",
+                max_width=260,
             ),
         ).add_to(crater_group)
         crater_group.add_to(m)
@@ -2447,19 +2473,12 @@ def build_map(
         経度：{maximum['longitude']:.5f}°
         """
 
-        folium.Marker(
+        analysis_symbol(
             [maximum["latitude"], maximum["longitude"]],
-            tooltip="10–30 km内の最大SO₂",
+            shape="star", color="#ffff00", size=25,
             popup=folium.Popup(
                 popup_html,
                 max_width=350,
-            ),
-            icon=folium.DivIcon(
-                html=(
-                    '<div style="font-size:34px;color:#ffff00;'
-                    '-webkit-text-stroke:2px black;'
-                    'text-shadow:0 0 3px black;">★</div>'
-                )
             ),
         ).add_to(maximum_group)
 
@@ -2520,6 +2539,19 @@ def build_map(
             padding: 0; margin-left: 0; pointer-events: none;
         }
         .leaflet-tooltip.active-volcano-label::before { display: none; }
+        </style>
+        """))
+
+    # 活火山レイヤーをOFFにしても解析マーカーのCSSは有効にする。
+    if not japan_overview:
+        m.get_root().html.add_child(Element("""
+        <style>
+        .leaflet-tooltip.analysis-marker-symbol {
+            background: transparent; border: 0; box-shadow: none;
+            padding: 0; margin: 0; pointer-events: none;
+            z-index: 1000 !important;
+        }
+        .leaflet-tooltip.analysis-marker-symbol::before { display: none; }
         </style>
         """))
 
